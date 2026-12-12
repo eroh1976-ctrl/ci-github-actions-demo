@@ -1,0 +1,73 @@
+
+name: NGINX Docker Test and Email
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  nginx-test:
+    name: Run NGINX Test
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check Docker
+        run: docker version
+
+      - name: Start NGINX Container
+        run: |
+          docker rm -f nginx-test || true
+          docker run -d \
+            --name nginx-test \
+            -p 8080:80 \
+            nginx:alpine
+
+      - name: Test NGINX HTTP Response
+        run: |
+          echo "Waiting for NGINX..."
+          curl --fail --retry 10 \
+            --retry-connrefused \
+            --retry-delay 2 \
+            http://localhost:8080
+
+      - name: Display NGINX Status
+        if: always()
+        run: |
+          docker ps -a
+          docker logs nginx-test || true
+
+      - name: Stop NGINX Container
+        if: always()
+        run: |
+          docker rm -f nginx-test || true
+
+      - name: Send Email Results
+        if: always()
+        uses: dawidd6/action-send-mail@v4
+        with:
+          server_address: mx1.hc1419-73.c3s2.iphmx.com
+          server_port: 25
+          secure: false
+          username: ""
+          password:  ""
+          from: notificaations@github.com
+          to: erez.ohana@haifa-group.com
+          subject: "NGINX GitHub Actions - ${{ job.status }}"
+          body: |
+            Hello,
+
+            Your NGINX GitHub Actions workflow has completed.
+
+            Repository: ${{ github.repository }}
+            Branch: ${{ github.ref_name }}
+            Workflow: ${{ github.workflow }}
+            Status: ${{ job.status }}
+
+            NGINX Docker test was executed.
+
+            Check GitHub Actions for detailed logs.
+
+            Regards,
+            GitHub Actions
